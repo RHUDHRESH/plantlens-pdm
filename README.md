@@ -1,12 +1,38 @@
-# PlantLens PdM | motor monitoring starter
+# PlantLens PdM | motor monitoring
 
-[Agent instructions](AGENTS.md) · [Equations and worked example](MATH.md) · [Executable math checks](test_math.py)
+Read-only Python prototype for a single motor at a comparable operating point. It flags sustained departures from a healthy reference and sometimes projects the next statistical threshold. It has no field validation, verified failure labels or ABB source code.
 
-Run `python pdm.py` for synthetic JSON output and `python -m unittest -v` for checks.
-Python 3.10+ with no external dependencies. This independent prototype has no ABB code or field validation.
+## Start here
 
-Import `assess(healthy, recent)` from pdm.py. Pass two chronological lists of dictionaries using demo() as the schema. Use one motor at steady speed with load within a five percentage point range. Each consecutive hour supply temperature in °C, vibration velocity RMS in mm/s and current RMS in A. Use at least 20 verified healthy hours followed by at least five evaluation hours. Keep the baseline frozen. Split different assets and operating regimes upstream. Unknown means insufficient or incompatible input. Never convert it to healthy.
+Python 3.10+ with the standard library. Run from the repository root.
 
-Each signal uses a median and scaled median absolute deviation with a noise floor. Three successive readings at least three robust deviations above baseline trigger review. For strictly increasing five-hour windows the fitted slope projects time to a six-deviation review threshold up to five hours ahead. The demo gives 0.71 hours for vibration. This estimates a statistical threshold crossing only. Remaining life stays null. Recommendations are hypotheses for human review.
+```sh
+python pdm.py
+python -m unittest -v
+python replay.py
+```
 
-Before deployment calibrate floors, thresholds and window length by asset type. Replay unseen chronological logs against maintenance records. Measure false alerts per asset-month, missed events and lead time. Log operator findings and keep this module separate from machine controls.
+The demo should return review for vibration, a score of 5.25, 0.71 hours to the next review threshold and null remaining life. The replay prints two Markdown tables. The tests compare regenerated results against the committed report.
+
+| Question | Read | Execute |
+|---|---|---|
+| How does each input become a decision? | [Baseline math and numerical trace](MATH.md) | [pdm.py](pdm.py) |
+| What should a coding agent do first? | [Agent instructions](AGENTS.md) | [Arithmetic tests](test_math.py) |
+| Why try a second detector? | [Derivations and proposed extensions](THEORY.md) | [Experimental CUSUM](shadow.py) |
+| What fails under stress? | [Results](RESULTS.md) | [Paired replay](replay.py) |
+| How should this be evaluated on actual machines? | [Validation protocol](VALIDATION.md) | [Replay tests](test_replay.py) |
+
+## Decision
+
+Keep pdm.assess as the reference. Keep shadow.assess_shadow experimental. On 40 synthetic slow ramps the experimental detector raised 40 reviews and the reference raised zero. On rounded temperatures the experiment abstained on every evaluated hour. It also kept reviewing throughout all 15 recovered hours per run. Neither method distinguishes sensor bias from a physical change.
+
+## Integrate
+
+```python
+from pdm import assess, demo
+rows = demo()
+decision = assess(rows[:20], rows[20:])
+print(decision['status'], decision.get('alerts'), decision['rul_hours'])
+```
+
+Supply separate verified healthy and recent lists. Each row needs asset, hour, load_pct, temp_c, vibration_mm_s and current_a. Validate units and time order upstream. Unknown means the monitor cannot assess this input. Never infer remaining life or a confirmed diagnosis from the result.
