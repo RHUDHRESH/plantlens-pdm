@@ -1,5 +1,7 @@
 # PlantLens PdM | motor monitoring starter
 
+[Agent instructions](AGENTS.md) · [Equations and worked example](MATH.md) · [Executable math checks](test_math.py)
+
 Run `python pdm.py` for synthetic JSON output and `python -m unittest -v` for checks.
 Python 3.10+ with no external dependencies. This independent prototype has no ABB code or field validation.
 
